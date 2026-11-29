@@ -33,11 +33,13 @@ public sealed class TokenService(IOptions<JwtOptions> options) : ITokenService
 
         // Popis tvrdnji (claims) koje opisuju korisnika kojem izdajemo JWT vjerodajnicu.
         var claims = new List<Claim>
-        {
-            //TODO: nadopisati odgovarajuce tvrdnje za identitet, sesiju i rolu korisnika.
-            new("av", user.AuthVersion.ToString()),
-            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
-        };
+{
+    new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+    new("role", user.Role.ToString()),
+    new("sid", sessionId.ToString()),
+    new("av", user.AuthVersion.ToString()),
+    new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+};
 
         // Kreiranje validnog JWT tokena s odgovarajucom konfiguracijom, korisnickim tvrdnjama i potpisujemo ga
         var jwt = new JwtSecurityToken(

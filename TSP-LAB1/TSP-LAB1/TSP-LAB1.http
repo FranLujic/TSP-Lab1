@@ -1,4 +1,4 @@
-@TSP_LAB1_HostAddress = http://localhost:5133
+@TSP_LAB1_HostAddress = https://localhost:7192
 
 GET {{TSP_LAB1_HostAddress}}/weatherforecast/
 Accept: application/json
@@ -6,7 +6,7 @@ Accept: application/json
 ###
 
 
-@baseUrl = http://localhost:5133
+@baseUrl = https://localhost:7192
 
 # Nakon uspješnih prijava zalijepiti dobivene tokene.
 @aliceToken = PASTE_ALICE_ACCESS_TOKEN
@@ -163,7 +163,7 @@ Accept: application/json
 
 
 ### Alice pristupa Bobovoj narudzbi 102
-# Ocekivano: 404 Not Found
+# Ocekivano: 403 Forbidden
 GET {{baseUrl}}/api/orders/102
 Authorization: Bearer {{aliceToken}}
 Accept: application/json
@@ -276,3 +276,93 @@ Content-Type: application/json
   "email": "alice@example.test",
   "password": "LabPass123!"
 }
+
+
+### ZADATAK 2 - Prijava deaktiviranog korisnika
+# Prije testa u pgAdminu izvrsiti:
+# UPDATE "Users" SET "IsActive" = false
+# WHERE "Email" = 'bob@example.test';
+#
+# Ocekivano: 401 Unauthorized
+
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "bob@example.test",
+  "password": "LabPass123!"
+}
+
+# Nakon testa ponovno aktivirati Boba:
+# UPDATE "Users" SET "IsActive" = true
+# WHERE "Email" = 'bob@example.test';
+
+
+### ZADATAK 3 - Provjera JWT-a i sesije
+# Nakon prijave provjeriti JWT tvrdnje:
+# sub, role, sid, jti
+#
+# U pgAdminu izvrsiti:
+# SELECT * FROM "UserSessions"
+# ORDER BY "CreatedAt" DESC;
+
+
+### ZADATAK 6 - SQL provjera odjave
+# U pgAdminu izvrsiti:
+# SELECT "Id", "UserId", "CreatedAt",
+# "ExpiresAt", "RevokedAt", "RevocationReason"
+# FROM "UserSessions"
+# ORDER BY "CreatedAt" DESC;
+#
+# Ocekivano:
+# RevokedAt sadrzi vrijeme odjave
+# RevocationReason = manualLogout
+
+
+### ZADATAK 7 - Nova prijava za refresh test
+# Ocekivano: 200 OK
+# Dobiveni refreshToken spremiti u aliceRefresh
+
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "alice@example.test",
+  "password": "LabPass123!"
+}
+
+
+### Rotacija refresh tokena
+# Ocekivano: 200 OK
+# Dobivamo novi access i refresh token
+# Novi refresh token spremiti u aliceRefreshNew
+
+POST {{baseUrl}}/api/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{aliceRefresh}}"
+}
+
+
+### Ponovna upotreba starog refresh tokena
+# Ocekivano: 401 Unauthorized
+
+POST {{baseUrl}}/api/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{aliceRefresh}}"
+}
+
+
+### SQL provjera opoziva sesije nakon reuse
+# U pgAdminu izvrsiti:
+# SELECT "Id", "UserId", "RevokedAt",
+# "RevocationReason"
+# FROM "UserSessions"
+# ORDER BY "CreatedAt" DESC;
+#
+# Ocekivano:
+# RevokedAt nije NULL
+# RevocationReason = refresh_token_reuse
