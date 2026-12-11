@@ -1,7 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using TSP_LAB1.Models;
 
-
 namespace TSP_LAB1.Data;
 
 public sealed class ShopDbContext(DbContextOptions<ShopDbContext> options) : DbContext(options)
@@ -9,6 +8,12 @@ public sealed class ShopDbContext(DbContextOptions<ShopDbContext> options) : DbC
     public DbSet<AppUser> Users => Set<AppUser>();
 
     public DbSet<Product> Products => Set<Product>();
+
+    public DbSet<Category> Categories => Set<Category>();
+
+    public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
+
+    public DbSet<CategoryProductCount> CategoryProductCounts => Set<CategoryProductCount>();
 
     public DbSet<CustomerOrder> Orders => Set<CustomerOrder>();
 
@@ -22,9 +27,17 @@ public sealed class ShopDbContext(DbContextOptions<ShopDbContext> options) : DbC
 
         ConfigureUsers(modelBuilder);
         ConfigureProducts(modelBuilder);
+        ConfigureCategories(modelBuilder);
+        ConfigureProductCategories(modelBuilder);
         ConfigureOrders(modelBuilder);
         ConfigureSessions(modelBuilder);
         ConfigureUsedRefreshTokens(modelBuilder);
+
+        modelBuilder.Entity<CategoryProductCount>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToView("vw_category_product_counts");
+        });
     }
 
     private static void ConfigureUsers(ModelBuilder mb)
@@ -78,6 +91,71 @@ public sealed class ShopDbContext(DbContextOptions<ShopDbContext> options) : DbC
                     "CK_Product_Stock",
                     "\"StockQuantity\" >= 0");
             });
+        });
+    }
+
+    // LAB2 - Konfiguracija kategorija
+    private static void ConfigureCategories(ModelBuilder mb)
+    {
+        mb.Entity<Category>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.Name)
+                .HasMaxLength(80)
+                .IsRequired();
+
+            entity.Property(x => x.Slug)
+                .HasMaxLength(80)
+                .IsRequired();
+
+            entity.HasIndex(x => x.Slug)
+                .IsUnique();
+
+            // LAB2 - Promjena SortOrder iz text u integer
+            entity.Property(x => x.SortOrder)
+                .HasColumnType("integer")
+                .IsRequired();
+
+            entity.HasOne(x => x.ParentCategory)
+                .WithMany(x => x.Subcategories)
+                .HasForeignKey(x => x.ParentCategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.ToTable(t =>
+            {
+                t.HasCheckConstraint(
+                    "CK_Category_NoSelfParent",
+                    "\"ParentCategoryId\" <> \"Id\"");
+
+                // LAB2 - Ogranicenje vrijednosti SortOrder
+                t.HasCheckConstraint(
+                    "CK_Category_SortOrder",
+                    "\"SortOrder\" BETWEEN 0 AND 9999");
+            });
+        });
+    }
+
+    // LAB2 - Konfiguracija spojne tablice
+    private static void ConfigureProductCategories(ModelBuilder mb)
+    {
+        mb.Entity<ProductCategory>(entity =>
+        {
+            entity.HasKey(x => new
+            {
+                x.ProductId,
+                x.CategoryId
+            });
+
+            entity.HasOne(x => x.Product)
+                .WithMany(x => x.ProductCategories)
+                .HasForeignKey(x => x.ProductId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(x => x.Category)
+                .WithMany(x => x.ProductCategories)
+                .HasForeignKey(x => x.CategoryId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 
